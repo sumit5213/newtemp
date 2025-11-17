@@ -1,0 +1,246 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { useSidebar } from "../context/SidebarContext";
+import { ThemeToggleButton } from "../components/common/ThemeToggleButton";
+import UserDropdown from "../components/header/UserDropdown";
+import { Dropdown } from "../components/ui/dropdown/Dropdown";
+import { DropdownItem } from "../components/ui/dropdown/DropdownItem";
+import { navItems } from "./AppSidebar";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  openDropdown, toggleDropdown, closeAllDropdowns, selectActiveDropdown
+} from "../redux/reducers/dropdownSlice";
+import { AppDispatch } from "../redux/store";
+
+const navTranslations: { [key: string]: string } = {
+  dashboard: "Dashboard",
+  orders: "Orders",
+  allOrders: "All Orders",
+  orderDetails: "Order Details",
+  payment: "Payment",
+  paymentMethods: "Payment Methods",
+  invoices: "Invoices",
+  history: "History",
+};
+
+
+const TopNavLink: React.FC<{ item: typeof navItems[0]; }> = ({ item }) => {
+  const location = useLocation();
+
+  const dispatch = useDispatch<AppDispatch>();
+  const activeDropdown = useSelector(selectActiveDropdown);
+  const isOpen = activeDropdown === item.name;
+
+  const timerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const handleLinkClick = () => {
+    dispatch(closeAllDropdowns());
+  };
+
+  const handleButtonToggle = () => {
+    dispatch(toggleDropdown(item.name));
+  };
+
+  const handleButtonHover = () => {
+    clearCloseTimer();
+    dispatch(openDropdown(item.name));
+  };
+
+  const handleMouseLeave = () => {
+    timerRef.current = window.setTimeout(() => {
+      dispatch(closeAllDropdowns());
+    }, 500);
+  };
+
+  const handleDropdownEnter = () => {
+    clearCloseTimer();
+  };
+
+  const isLinkActive = (path: string) => location.pathname === path;
+
+  const isParentActive =
+    item.path
+      ? isLinkActive(item.path)
+      : item.subItems?.some((sub) => isLinkActive(sub.path)) || false;
+
+  // Direct link
+  if (item.path) {
+    return (
+      <Link
+        to={item.path}
+        onClick={handleLinkClick}
+        onMouseEnter={() => dispatch(closeAllDropdowns())}
+        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isParentActive
+          ? "text-brand-500 bg-brand-50 dark:bg-brand-500/15 dark:text-brand-400"
+          : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+          }`}
+      >
+        <span className="size-5">{item.icon}</span>
+        {navTranslations[item.name] || item.name}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      className="relative"
+    // onMouseLeave={handleMouseLeave}
+    >
+      <button
+        onClick={handleButtonToggle}
+        // onMouseEnter={handleButtonHover}
+        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isParentActive
+          ? "text-brand-500 bg-brand-50 dark:bg-brand-500/15 dark:text-brand-400"
+          : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+          }`}
+      >
+        <span className="size-5">{item.icon}</span>
+        {navTranslations[item.name] || item.name}
+        <svg
+          className={`stroke-current transition-transform duration-200 ${isOpen ? "rotate-180" : ""
+            }`}
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M4.79175 7.39551L10.0001 12.6038L15.2084 7.39551"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+
+      <div onMouseEnter={handleDropdownEnter}>
+        <Dropdown
+          isOpen={isOpen}
+          onClose={() => dispatch(closeAllDropdowns())}
+          className="absolute left-0 mt-1 flex w-56 flex-col rounded-2xl border border-gray-200 bg-white p-1 shadow-theme-lg dark:border-gray-800 dark:bg-black"
+        >
+          <ul className="flex flex-col gap-1">
+            {item.subItems?.map((subItem) => (
+              <li key={subItem.name}>
+                <DropdownItem
+                  onItemClick={handleLinkClick}
+                  tag="a"
+                  to={subItem.path}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2 font-medium text-theme-sm ${isLinkActive(subItem.path)
+                    ? "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400"
+                    : "text-gray-700 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+                    }`}
+                >
+                  {navTranslations[subItem.name] || subItem.name}
+                </DropdownItem>
+              </li>
+            ))}
+          </ul>
+        </Dropdown>
+      </div>
+    </div>
+  );
+};
+
+const AppTopNav: React.FC = () => {
+  const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { toggleMobileSidebar } = useSidebar();
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "k") {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  return (
+    <header className="sticky top-0 flex w-full flex-col bg-white border-gray-200 z-99999 dark:border-gray-800 dark:bg-black">
+      <div className="flex flex-col items-center justify-between grow lg:flex-row lg:px-6">
+        {/* <div className="flex items-center gap-3"> */}
+        <div className="flex items-center justify-between w-full gap-2 px-3 py-3 border-b border-gray-200 dark:border-gray-800 sm:gap-4 lg:justify-normal lg:border-b-0 lg:px-0 lg:py-4">
+
+          <button
+            className="flex items-center justify-center w-10 h-10 text-gray-500 rounded-lg dark:text-gray-400 lg:hidden"
+            onClick={toggleMobileSidebar}
+            aria-label="Toggle Sidebar"
+          >
+            <svg
+              width="16"
+              height="12"
+              viewBox="0 0 16 12"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                fillRule="evenodd"
+                clipRule="evenodd"
+                d="M0.583252 1C0.583252 0.585788 0.919038 0.25 1.33325 0.25H14.6666C15.0808 0.25 15.4166 0.585786 15.4166 1C15.4166 1.41421 15.0808 1.75 14.6666 1.75L1.33325 1.75C0.919038 1.75 0.583252 1.41422 0.583252 1ZM0.583252 11C0.583252 10.5858 0.919038 10.25 1.33325 10.25L14.6666 10.25C15.0808 10.25 15.4166 10.5858 15.4166 11C15.4166 11.4142 15.0808 11.75 14.6666 11.75L1.33325 11.75C0.919038 11.75 0.583252 11.4142 0.583252 11ZM1.33325 5.25C0.919038 5.25 0.583252 5.58579 0.583252 6C0.583252 6.41421 0.919038 6.75 1.33325 6.75L7.99992 6.75C8.41413 6.75 8.74992 6.41421 8.74992 6C8.74992 5.58579 8.41413 5.25 7.99992 5.25L1.33325 5.25Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <Link to="/">
+            <h1 className="text-xl font-bold text-gray-800 dark:text-white/90" style={{ width: 150, height: 40, lineHeight: '40px' }}>
+              Logo
+            </h1>
+          </Link>
+        </div>
+
+        <button
+          onClick={() => setApplicationMenuOpen(!isApplicationMenuOpen)}
+          className="flex items-center justify-center w-10 h-10 text-gray-700 rounded-lg z-99999 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 lg:hidden"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              fillRule="evenodd"
+              clipRule="evenodd"
+              d="M5.99902 10.4951C6.82745 10.4951 7.49902 11.1667 7.49902 11.9951V12.0051C7.49902 12.8335 6.82745 13.5051 5.99902 13.5051C5.1706 13.5051 4.49902 12.8335 4.49902 12.0051V11.9951C4.49902 11.1667 5.1706 10.4951 5.99902 10.4951ZM17.999 10.4951C18.8275 10.4951 19.499 11.1667 19.499 11.9951V12.0051C19.499 12.8335 18.8275 13.5051 17.999 13.5051C17.1706 13.5051 16.499 12.8335 16.499 12.0051V11.9951C16.499 11.1667 17.1706 10.4951 17.999 10.4951ZM13.499 11.9951C13.499 11.1667 12.8275 10.4951 11.999 10.4951C11.1706 10.4951 10.499 11.1667 10.499 11.9951V12.0051C10.499 12.8335 11.1706 13.5051 11.999 13.5051C12.8275 13.5051 13.499 12.8335 13.499 12.0051V11.9951Z"
+              fill="currentColor"
+            />
+          </svg>
+        </button>
+
+        {/* Right-side Actions */}
+        <div
+          className={`${isApplicationMenuOpen ? "flex" : "hidden"
+            } items-center justify-between w-full gap-4 px-5 py-4 lg:flex shadow-theme-md lg:w-auto lg:justify-end lg:px-0 lg:shadow-none`}
+        >
+          <div className="flex items-center gap-2 2xsm:gap-3">
+            <ThemeToggleButton />
+          </div>
+          <UserDropdown />
+        </div>
+      </div>
+
+      {/* --- Bottom Bar (Navigation Links) --- */}
+      <nav className="hidden w-full px-6 py-2 border-t border-gray-200 lg:flex items-center gap-1 dark:border-gray-800">
+        {navItems.map((item) => (
+          <TopNavLink key={item.name} item={item} />
+        ))}
+      </nav>
+    </header>
+  );
+};
+
+export default AppTopNav;
